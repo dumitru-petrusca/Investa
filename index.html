@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Investa</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234f46e5'/%3E%3Cpath d='M6 22 L12 16 L17 19 L26 9' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <h1 class="app-title">Investa</h1>
+        <span id="live-indicator" class="live-indicator" title="Prices are streaming in real time" hidden><span class="live-dot" aria-hidden="true"></span>Live</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-refresh" type="button" class="btn btn-secondary">Refresh</button>
+        <button id="btn-settings" type="button" class="btn btn-secondary">Settings</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="banners" class="banners" aria-live="polite"></div>
+
+    <section id="empty-state" class="card empty-state" hidden>
+      <h2>No holdings yet</h2>
+      <p>Add your first stock or ETF holding, or import a portfolio JSON backup.</p>
+      <div class="empty-actions">
+        <button id="btn-empty-add" type="button" class="btn btn-primary">Add holding</button>
+        <button id="btn-empty-import" type="button" class="btn btn-secondary">Import portfolio JSON</button>
+      </div>
+    </section>
+
+    <div id="portfolio-main" hidden>
+      <section class="summary-bar" aria-label="Portfolio totals">
+        <div class="card summary-stat summary-total">
+          <span class="summary-label">Total Value</span>
+          <span id="total-value" class="summary-value tabular">$0</span>
+        </div>
+        <div class="card summary-stat">
+          <span class="summary-label">Day</span>
+          <span id="total-day" class="summary-delta tabular">—</span>
+          <span id="total-day-dollars" class="summary-delta-dollars tabular" hidden></span>
+        </div>
+        <div class="card summary-stat">
+          <span class="summary-label">Total Gain</span>
+          <span id="total-gain" class="summary-delta tabular">—</span>
+          <span id="total-gain-dollars" class="summary-delta-dollars tabular" hidden></span>
+        </div>
+        <p id="partial-note" class="partial-note" role="status" hidden></p>
+      </section>
+
+      <section id="chart-panel" class="card chart-panel" aria-label="Portfolio chart"></section>
+
+      <section class="card table-card" aria-label="Holdings">
+        <div class="table-scroll">
+          <table class="holdings-table">
+            <thead>
+              <tr>
+                <th scope="col" data-sort="ticker" aria-sort="none">
+                  <button type="button" class="sort-btn">Ticker<span class="sort-ind" aria-hidden="true"></span></button>
+                </th>
+                <th scope="col" class="labels-col">Labels</th>
+                <th scope="col" class="num" data-sort="quantity" aria-sort="none">
+                  <button type="button" class="sort-btn">Quantity<span class="sort-ind" aria-hidden="true"></span></button>
+                </th>
+                <th scope="col" class="num" data-sort="price" aria-sort="none">
+                  <button type="button" class="sort-btn">Price<span class="sort-ind" aria-hidden="true"></span></button>
+                </th>
+                <th scope="col" class="num" data-sort="value" aria-sort="descending">
+                  <button type="button" class="sort-btn">Value<span class="sort-ind" aria-hidden="true"></span></button>
+                </th>
+                <th scope="col" class="num" data-sort="gainDelta" aria-sort="none">
+                  <button type="button" class="sort-btn">Gain<span class="sort-ind" aria-hidden="true"></span></button>
+                </th>
+                <th scope="col" class="num" data-sort="weight" aria-sort="none">
+                  <button type="button" class="sort-btn">Weight<span class="sort-ind" aria-hidden="true"></span></button>
+                </th>
+                <th scope="col" class="num" data-sort="dayDelta" aria-sort="none">
+                  <button type="button" class="sort-btn">Day<span class="sort-ind" aria-hidden="true"></span></button>
+                </th>
+              </tr>
+            </thead>
+            <tbody id="holdings-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="upcoming-strip" class="card upcoming-strip" aria-label="Upcoming events and alerts" hidden></section>
+    </div>
+
+    <!-- Realized Sales (R89, R90): sold shares with their gains by tax year -->
+    <section id="sales-card" class="card sales-card" aria-label="Realized sales" hidden>
+      <div class="sales-header">
+        <h2 class="section-title">Realized Sales</h2>
+        <div id="sales-years" class="segmented-group sales-years" role="group" aria-label="Tax year"></div>
+      </div>
+      <p id="sales-summary" class="sales-summary" role="status"></p>
+      <div class="table-scroll">
+        <table class="holdings-table sales-table">
+          <thead>
+            <tr>
+              <th scope="col">Ticker</th>
+              <th scope="col" class="num">Quantity</th>
+              <th scope="col">Bought</th>
+              <th scope="col">Sold</th>
+              <th scope="col" class="num">Cost</th>
+              <th scope="col" class="num">Proceeds</th>
+              <th scope="col" class="num">Gain</th>
+              <th scope="col" class="num">Gain %</th>
+              <th scope="col">Term</th>
+            </tr>
+          </thead>
+          <tbody id="sales-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="chat-panel" class="card chat-panel" aria-label="Portfolio advisor chat">
+      <div class="chat-header">
+        <h2 class="section-title">Portfolio Advisor</h2>
+        <button id="btn-chat-clear" type="button" class="btn btn-secondary btn-sm">Clear</button>
+      </div>
+
+      <div id="chat-no-key" class="chat-no-key" hidden>
+        <p>Ask questions about your holdings or edit lots using the AI advisor. Add a Google AI Studio Gemini API key in Settings to enable chat.</p>
+        <button id="btn-chat-open-settings" type="button" class="btn btn-secondary btn-sm">Open Settings</button>
+      </div>
+
+      <div id="chat-active" hidden>
+        <div id="chat-messages" class="chat-messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
+
+        <form id="chat-form" class="chat-composer" novalidate>
+          <div id="chat-attachments-bar" class="chat-attachments-bar" hidden>
+            <div id="chat-previews" class="chat-previews"></div>
+            <p class="chat-privacy-note">Images are sent to Google with your question.</p>
+          </div>
+          <p id="chat-attach-error" class="field-error" role="alert" hidden></p>
+          <div id="chat-dropzone" class="chat-input-row">
+            <input id="chat-file-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+            <button id="btn-chat-attach" type="button" class="btn btn-secondary btn-icon btn-attach" aria-label="Attach images (PNG, JPEG, WebP)" title="Attach up to 4 images"><span aria-hidden="true">+</span></button>
+            <label for="chat-input" class="sr-only">Ask a question about your portfolio</label>
+            <textarea
+              id="chat-input"
+              rows="1"
+              placeholder="Ask about your portfolio, or say &quot;add 5 AAPL at 180&quot;…"
+            ></textarea>
+            <button id="btn-chat-send" type="submit" class="btn btn-primary">Send</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add Holding / Lot Modal Dialog (R1, R31, R46, R80) -->
+  <dialog id="add-dialog" class="modal" aria-labelledby="add-dialog-title">
+    <form id="add-form" class="modal-content" novalidate>
+      <div class="modal-header">
+        <h2 id="add-dialog-title">Add holding or lot</h2>
+        <button type="button" id="btn-add-close" class="btn-close" aria-label="Close">×</button>
+      </div>
+
+      <div class="field">
+        <label for="add-ticker">Ticker</label>
+        <input id="add-ticker" name="ticker" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. AAPL" required>
+        <p id="err-add-ticker" class="field-error" role="alert" hidden></p>
+      </div>
+
+      <div class="field">
+        <label for="add-quantity">Quantity (shares)</label>
+        <input id="add-quantity" name="quantity" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 10 or 1,250.5" required>
+        <p id="err-add-quantity" class="field-error" role="alert" hidden></p>
+      </div>
+
+      <div class="field">
+        <label for="add-cost">Cost basis per share <span class="opt">(optional)</span></label>
+        <input id="add-cost" name="costBasis" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. $180.00">
+        <p id="err-add-cost" class="field-error" role="alert" hidden></p>
+      </div>
+
+      <div class="field">
+        <label for="add-date">Buy date <span class="opt">(optional)</span></label>
+        <input id="add-date" name="buyDate" type="date">
+        <p id="err-add-date" class="field-error" role="alert" hidden></p>
+      </div>
+
+      <p id="err-add-general" class="field-error" role="alert" hidden></p>
+
+      <div class="modal-footer">
+        <button type="button" id="btn-add-cancel" class="btn btn-secondary">Cancel</button>
+        <button type="submit" id="btn-add-submit" class="btn btn-primary">Add</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Settings Modal Dialog (R22, R41, R57, R69, R71, R78, R80) -->
+  <dialog id="settings-dialog" class="modal" aria-labelledby="settings-dialog-title">
+    <form id="settings-form" class="modal-content" novalidate>
+      <div class="modal-header">
+        <h2 id="settings-dialog-title">Settings</h2>
+        <button type="button" id="btn-settings-close" class="btn-close" aria-label="Close">×</button>
+      </div>
+
+      <fieldset class="settings-section">
+        <legend>API Keys</legend>
+        <p class="field-hint">Stored locally in this browser only. Keys are sent only to their own provider.</p>
+
+        <div class="field">
+          <label for="set-finnhub">Finnhub API key <span class="opt">(quotes, events, peers, analysts)</span></label>
+          <input id="set-finnhub" type="password" autocomplete="off" spellcheck="false" placeholder="Finnhub API key">
+        </div>
+
+        <div class="field">
+          <label for="set-twelvedata">Twelve Data API key <span class="opt">(chart history)</span></label>
+          <input id="set-twelvedata" type="password" autocomplete="off" spellcheck="false" placeholder="Twelve Data API key">
+        </div>
+
+        <div class="field">
+          <label for="set-gemini">Google AI Studio Gemini API key <span class="opt">(chat &amp; news digest)</span></label>
+          <input id="set-gemini" type="password" autocomplete="off" spellcheck="false" placeholder="Gemini API key">
+        </div>
+
+        <div class="field">
+          <label for="set-gemini-model">Gemini model</label>
+          <input id="set-gemini-model" type="text" autocomplete="off" spellcheck="false" placeholder="gemini-4-hydrogen">
+        </div>
+      </fieldset>
+
+      <fieldset class="settings-section">
+        <legend>Notifications</legend>
+        <label class="checkbox-row">
+          <input id="set-notify" type="checkbox">
+          <span>Browser notifications while open (alerts, earnings, FOMC, negative news)</span>
+        </label>
+        <p id="notify-permission-note" class="field-hint"></p>
+      </fieldset>
+
+      <fieldset class="settings-section">
+        <legend>Advisor memory</legend>
+        <p class="field-hint">Standing instructions the advisor follows in every conversation. Add one by telling the advisor, e.g. “Remember: don’t warn me about GOOG concentration, I know.”</p>
+        <p id="instructions-empty" class="field-hint instructions-empty">Nothing remembered yet.</p>
+        <ul id="instructions-list" class="instructions-list" aria-label="Remembered instructions"></ul>
+      </fieldset>
+
+      <fieldset class="settings-section">
+        <legend>Backup &amp; Restore</legend>
+        <p class="field-hint">Exports holdings, lots, realized sales, advisor memory, and manual peers as JSON. API keys and settings are never exported.</p>
+        <div class="backup-actions">
+          <button type="button" id="btn-export" class="btn btn-secondary">Export portfolio</button>
+          <button type="button" id="btn-import" class="btn btn-secondary">Import portfolio</button>
+          <input id="import-file-input" type="file" accept=".json,application/json" hidden>
+        </div>
+        <p id="import-error" class="field-error" role="alert" hidden></p>
+        <div id="import-confirm" class="import-confirm" hidden>
+          <p id="import-confirm-text"></p>
+          <div class="import-confirm-actions">
+            <button type="button" id="btn-import-apply" class="btn btn-primary btn-sm">Replace portfolio</button>
+            <button type="button" id="btn-import-cancel" class="btn btn-secondary btn-sm">Cancel</button>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="modal-footer">
+        <button type="button" id="btn-settings-cancel" class="btn btn-secondary">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="./dist/src/app.js"></script>
+</body>
+</html>
