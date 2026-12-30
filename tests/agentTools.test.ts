@@ -49,6 +49,8 @@ function makeCtx(): AgentContextSnapshot {
       ...defaultSettings(),
       finnhubKey: 'SECRET_FINNHUB',
       twelveDataKey: 'SECRET_TWELVE',
+      alpacaKeyId: 'SECRET_ALPACA_ID',
+      alpacaSecretKey: 'SECRET_ALPACA_KEY',
       geminiKey: 'SECRET_GEMINI',
     },
     peerOverrides: {},
@@ -72,7 +74,7 @@ test('[R42] [R50] [R58] [R74] [R79] read tools return formatted data and NEVER l
   const settingsRes = executeReadTool('get_settings', {}, ctx);
   const settingsJson = JSON.stringify(settingsRes);
   assert.equal(settingsJson.includes('SECRET_'), false);
-  assert.deepEqual(settingsRes.apiKeysSet, { finnhub: true, twelveData: true, gemini: true });
+  assert.deepEqual(settingsRes.apiKeysSet, { finnhub: true, twelveData: true, alpaca: true, gemini: true });
 
   const holdingsRes = executeReadTool('get_holdings', {}, ctx) as { holdings: Array<Record<string, unknown>> };
   assert.equal(holdingsRes.holdings[0]!.value, '$3,000');

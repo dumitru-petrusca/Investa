@@ -16,7 +16,6 @@ import {
   formatSignedPercent,
   MESSAGES,
 } from './logic.js';
-import { toNewYorkParts } from './marketCalendar.js';
 import { HORIZONS, type Horizon } from './types.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -29,31 +28,36 @@ const PAD_BOTTOM = 4;
 /** Purchase marker radius in viewBox units (R68, D10): small enough not to hide the line. */
 export const PURCHASE_DOT_R = 2.5;
 
-function formatPointTime(point: ChartPoint, horizon: Horizon): string {
-  const p = toNewYorkParts(point.time);
-  const hour12 = p.hour % 12 === 0 ? 12 : p.hour % 12;
-  const ampm = p.hour >= 12 ? 'PM' : 'AM';
-  const minStr = String(p.minute).padStart(2, '0');
-  if (horizon === '1D') {
-    return `${formatIsoDateMonthDay(p.dateStr)}, ${hour12}:${minStr} ${ampm} ET`;
-  }
-  if (horizon === '5D') {
-    return `${formatIsoDateMonthDay(p.dateStr)}, ${hour12}:${minStr} ${ampm}`;
-  }
-  return formatIsoDateFull(p.dateStr);
+const pacificClock = {
+  timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit', hour12: true,
+} as const;
+const axisClock = new Intl.DateTimeFormat('en-US', pacificClock);
+const hourClock = new Intl.DateTimeFormat('en-US', {
+  timeZone: pacificClock.timeZone, hour: 'numeric', hour12: true,
+});
+
+const pointClock = new Intl.DateTimeFormat('en-US', {
+  ...pacificClock, month: 'short', day: 'numeric', timeZoneName: 'short',
+});
+
+function timeX(time: number, domain: { start: number; end: number }): number {
+  const fraction = (time - domain.start) / (domain.end - domain.start);
+  return PAD_LEFT + fraction * (VIEW_W - PAD_LEFT - PAD_RIGHT);
 }
 
-function formatAxisLabel(point: ChartPoint, horizon: Horizon): string {
-  const p = toNewYorkParts(point.time);
-  if (horizon === '1D') {
-    const hour12 = p.hour % 12 === 0 ? 12 : p.hour % 12;
-    const ampm = p.hour >= 12 ? 'PM' : 'AM';
-    return `${hour12}:${String(p.minute).padStart(2, '0')} ${ampm}`;
-  }
-  if (horizon === '5D') {
-    return formatIsoDateMonthDay(p.dateStr);
-  }
-  return formatIsoDateFull(p.dateStr);
+export function formatHourLabel(time: number, close: number): string {
+  return time === close ? '' : hourClock.format(time); // The axis already labels the close.
+}
+
+export function formatPointTime(point: Pick<ChartPoint, 'time' | 'nyDate'>, horizon: Horizon): string {
+  if (horizon === '1D' || horizon === '5D') return pointClock.format(point.time);
+  return formatIsoDateFull(point.nyDate);
+}
+
+export function formatAxisLabel(point: Pick<ChartPoint, 'time' | 'nyDate'>, horizon: Horizon): string {
+  if (horizon === '1D') return axisClock.format(point.time);
+  if (horizon === '5D') return formatIsoDateMonthDay(point.nyDate);
+  return formatIsoDateFull(point.nyDate);
 }
 
 function formatChangeSummary(
@@ -291,6 +295,7 @@ export class ChartView {
       tickerTitle.textContent = nextState.tickerName
         ? `${series.ticker} · ${nextState.tickerName}`
         : series.ticker;
+      if (nextState.tickerName) tickerTitle.title = tickerTitle.textContent;
       heading.appendChild(tickerTitle);
     }
 
@@ -320,31 +325,17 @@ export class ChartView {
     this.liveRegionEl.className = 'sr-only';
     this.liveRegionEl.setAttribute('aria-live', 'polite');
 
-    const svg = this.buildSvg(series);
+    const gridLabels = document.createElement('div');
+    gridLabels.className = series.horizon === '5D' ? 'chart-day-labels' : 'chart-hour-labels';
+    const svg = this.buildSvg(series, gridLabels);
     this.svgNode = svg;
 
     stage.append(svg, this.tooltipEl, this.selectionCalloutEl, this.liveRegionEl);
     this.root.appendChild(stage);
 
-    // 7. X-axis start & end labels (D10)
+    // 7. Axis notes (R37, R39, D9, D10).
     const xAxis = document.createElement('div');
     xAxis.className = 'chart-xaxis';
-    const startLbl = document.createElement('span');
-    // D10: 1D labels the session's open and close (e.g. 9:30 AM – 4:00 PM)
-    const axisDomain = oneDayTimeDomain(series.points, series.horizon);
-    const firstPt = series.points[0]!;
-    const lastPt = series.points[series.points.length - 1]!;
-    startLbl.textContent = formatAxisLabel(
-      axisDomain ? { ...firstPt, time: axisDomain.start } : firstPt,
-      series.horizon,
-    );
-    const endLbl = document.createElement('span');
-    endLbl.textContent = formatAxisLabel(
-      axisDomain ? { ...lastPt, time: axisDomain.end } : lastPt,
-      series.horizon,
-    );
-    // 8. Notes (R37, R39, D9, D10) sit in the x-axis row between the start and end labels, so
-    // they add no extra line under the chart; no purchased-in-range note (R32)
     const notes: string[] = [];
     if (series.excludedTickers.length > 0) {
       notes.push(MESSAGES.chartExcludes(series.excludedTickers));
@@ -381,7 +372,19 @@ export class ChartView {
         notesEl.appendChild(retry);
       }
     }
-    xAxis.append(startLbl, notesEl, endLbl);
+    // 8. The 5D grid already labels both endpoint dates, including a partial final day.
+    if (gridLabels.childElementCount) xAxis.appendChild(gridLabels);
+    if (series.horizon === '5D') {
+      if (notes.length) xAxis.appendChild(notesEl);
+    } else {
+      const startLbl = document.createElement('span');
+      const endLbl = document.createElement('span');
+      const first = series.points[0]!;
+      const last = series.points[series.points.length - 1]!;
+      startLbl.textContent = formatAxisLabel({ ...first, time: this.timeDomain?.start ?? first.time }, series.horizon);
+      endLbl.textContent = formatAxisLabel({ ...last, time: this.timeDomain?.end ?? last.time }, series.horizon);
+      xAxis.append(startLbl, notesEl, endLbl);
+    }
     this.root.appendChild(xAxis);
 
     this.updateHeaderDefault(series, wholeDollars);
@@ -432,7 +435,7 @@ export class ChartView {
     svg.appendChild(g);
   }
 
-  private buildSvg(series: ChartSeriesResult): SVGSVGElement {
+  private buildSvg(series: ChartSeriesResult, gridLabels: HTMLElement): SVGSVGElement {
     const pts = series.points;
     const n = pts.length;
 
@@ -476,7 +479,7 @@ export class ChartView {
     const domain = oneDayTimeDomain(pts, series.horizon);
     this.timeDomain = domain;
     const xFor = (idx: number): number => {
-      if (domain) return PAD_LEFT + ((pts[idx]!.time - domain.start) / (domain.end - domain.start)) * plotW;
+      if (domain) return timeX(pts[idx]!.time, domain);
       return n <= 1 ? PAD_LEFT + plotW / 2 : PAD_LEFT + (idx / (n - 1)) * plotW;
     };
     const yFor = (val: number): number => PAD_TOP + ((maxY - val) / (maxY - minY)) * plotH;
@@ -495,17 +498,38 @@ export class ChartView {
     }
     svg.appendChild(defs);
 
-    // 1. Vertical gridlines (R70, no labels)
+    // 1. R70: place intraday axis labels at the same x coordinates as their dividers.
     const gridG = svgEl('g', { class: 'chart-gridlines', 'aria-hidden': 'true' });
     for (const gl of series.gridlines) {
-      const x = xFor(gl.index);
+      let x: number;
+      let lineClass = 'chart-gridline';
+      let text = '';
+      if ('time' in gl) {
+        if (!domain) continue;
+        x = timeX(gl.time, domain);
+        lineClass += ' is-hour';
+        text = formatHourLabel(gl.time, domain.end);
+      } else {
+        x = xFor(gl.index);
+        if (series.horizon === '5D') {
+          lineClass += ' is-day';
+          text = formatAxisLabel(pts[gl.index]!, series.horizon);
+        }
+        if (gl.strong) lineClass += ' is-strong';
+      }
+      if (text) {
+        const label = document.createElement('span');
+        label.style.setProperty('--tick-x', `${100 * x / VIEW_W}%`);
+        label.textContent = text;
+        gridLabels.appendChild(label);
+      }
       gridG.appendChild(
         svgEl('line', {
           x1: x.toFixed(2),
           x2: x.toFixed(2),
           y1: PAD_TOP,
           y2: VIEW_H - PAD_BOTTOM,
-          class: gl.strong ? 'chart-gridline is-strong' : 'chart-gridline',
+          class: lineClass,
         }),
       );
     }

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  buildAnalystDistribution,
   buildRowPills,
   buildUpcomingStrip,
   clearFinnhubFailureWaits,
@@ -250,6 +251,26 @@ test('[E31] [R72] [R73] [R74] [R75] [D17] NVDA consensus & MoM delta, EPS surpri
   assert.equal(analystPill.label, 'Buy');
   assert.equal(analystPill.tone, 'pos');
   assert.equal(analystPill.srPrefix, 'Analysts: ');
+  assert.ok(analystPill.title.includes(formatAnalystsLine(nvdaAnalysts)!));
+});
+
+test('[E58] [E57] [R102] [R73] five analyst bars keep zero counts, scale to the peak and put Hold third', () => {
+  const month = { period: '2026-12-01', strongBuy: 18, buy: 34, hold: 5, sell: 0, strongSell: 0 };
+  const chart = buildAnalystDistribution(month)!;
+  assert.equal(computeConsensus(month)?.label, 'Buy');
+  assert.equal(chart.peak, 34);
+  assert.deepEqual(chart.bars.map(b => [b.label, b.count, b.tone]), [
+    ['Strong Buy', 18, 'pos'], ['Buy', 34, 'pos'], ['Hold', 5, 'neutral'],
+    ['Sell', 0, 'neg'], ['Strong Sell', 0, 'neg'],
+  ]);
+  const holds = { ...month, strongBuy: 0, buy: 0 };
+  const neutral = buildAnalystDistribution(holds)!;
+  assert.equal(neutral.peak, 5);
+  assert.equal(neutral.bars[2].count, neutral.peak);
+  const sells = buildAnalystDistribution({ ...holds, sell: 7, strongSell: 12 })!;
+  assert.deepEqual(sells.bars.map(b => b.count), [0, 0, 5, 7, 12]);
+  assert.equal(buildAnalystDistribution({ ...holds, hold: 0 }), null);
+  assert.equal(buildAnalystDistribution(undefined), null);
 });
 
 test('[E34] [R78] changing Finnhub key clears 30-min failure waits and retries immediately', async () => {

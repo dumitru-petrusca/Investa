@@ -3,3 +3,8 @@ dist/
 .DS_Store
 # Personal portfolio exports (holdings, lots, sales) never go in the repo
 portfolio-*.json
+# Local API keys for offline research scripts
+.env.local
+.env*.local
+# Frozen research runs stay local
+research/

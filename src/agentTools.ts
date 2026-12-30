@@ -715,11 +715,13 @@ export function executeReadTool(
         providers: {
           prices: 'Finnhub',
           history: 'Twelve Data',
+          watchlist: 'Alpaca IEX',
           chat: 'Google AI Studio Gemini',
         },
         apiKeysSet: {
           finnhub: Boolean(ctx.settings.finnhubKey),
           twelveData: Boolean(ctx.settings.twelveDataKey),
+          alpaca: Boolean(ctx.settings.alpacaKeyId && ctx.settings.alpacaSecretKey),
           gemini: Boolean(ctx.settings.geminiKey),
         },
       };

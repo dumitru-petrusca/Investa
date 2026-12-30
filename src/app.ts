@@ -10,6 +10,7 @@ import {
   type WriteConfirmationResult,
 } from './chat.js';
 import { ChartView } from './chartView.js';
+import { WatchlistController } from './watchlistController.js';
 import { Decimal, type Rational } from './decimal.js';
 import { buildFedOverlay, parseFedFundsCsv, type FedFundsSeries, type FedOverlay } from './fedFunds.js';
 import {
@@ -22,6 +23,7 @@ import {
   type SocketLike,
 } from './liveStream.js';
 import {
+  buildAnalystDistribution,
   buildRowPills,
   buildUpcomingStrip,
   clearFinnhubFailureWaits,
@@ -29,7 +31,6 @@ import {
   computeAlerts,
   computeEpsSurprise,
   evaluateNotifications,
-  formatAnalystsLine,
   formatEarningsHour,
   getEffectivePeers,
   getNextUpcomingEarnings,
@@ -196,6 +197,7 @@ class InvestaApp {
 
   // Components & DOM
   private readonly chartView: ChartView;
+  private readonly watchlist = new WatchlistController(el('watchlist-panel'));
 
   constructor() {
     this.liveStream = new LivePriceStream({
@@ -811,6 +813,7 @@ class InvestaApp {
     const empty = this.persisted.holdings.length === 0;
     el('empty-state').hidden = !empty;
     el('portfolio-main').hidden = empty;
+    this.watchlist.configure(!empty, this.persisted.settings);
 
     if (!empty) {
       if (this.chartTicker && !this.persisted.holdings.some((h) => h.ticker === this.chartTicker)) {
@@ -1394,11 +1397,26 @@ class InvestaApp {
       if (te?.isEtf) {
         vWrap.textContent = 'No analyst coverage';
       } else if (te?.analysts) {
-        const ratingLine = formatAnalystsLine(te.analysts);
-        if (ratingLine) {
-          const rDiv = document.createElement('div');
-          rDiv.textContent = ratingLine;
-          vWrap.appendChild(rDiv);
+        const distribution = buildAnalystDistribution(te.analysts.recommendations[0]);
+        if (distribution) {
+          vWrap.className = 'analyst-detail';
+          const bars = document.createElement('ul');
+          bars.className = 'analyst-bars';
+          bars.setAttribute('aria-label', 'Analyst ratings');
+          for (const bar of distribution.bars) {
+            const row = document.createElement('li');
+            const label = document.createElement('span');
+            label.textContent = bar.label;
+            const track = document.createElement('span');
+            track.className = `analyst-track is-${bar.tone}`;
+            track.setAttribute('aria-hidden', 'true');
+            track.style.setProperty('--fill', `calc(100% * ${bar.count} / ${distribution.peak})`);
+            const count = document.createElement('span');
+            count.textContent = String(bar.count);
+            row.append(label, track, count);
+            bars.appendChild(row);
+          }
+          vWrap.appendChild(bars);
         }
         // R74: Latest reported quarter's EPS surprise only (no amounts!)
         const latestQ = te.analysts.earnings[0];
@@ -2349,6 +2367,8 @@ class InvestaApp {
     const s = this.persisted.settings;
     el<HTMLInputElement>('set-finnhub').value = s.finnhubKey;
     el<HTMLInputElement>('set-twelvedata').value = s.twelveDataKey;
+    el<HTMLInputElement>('set-alpaca-key-id').value = s.alpacaKeyId;
+    el<HTMLInputElement>('set-alpaca-secret').value = s.alpacaSecretKey;
     el<HTMLInputElement>('set-gemini').value = s.geminiKey;
     el<HTMLInputElement>('set-gemini-model').value = s.geminiModel;
     el<HTMLInputElement>('set-notify').checked = s.notify;
@@ -2389,6 +2409,17 @@ class InvestaApp {
     const prev = { ...this.persisted.settings };
     const nextFinnhub = el<HTMLInputElement>('set-finnhub').value.trim();
     const nextTwelve = el<HTMLInputElement>('set-twelvedata').value.trim();
+    const keyField = el<HTMLInputElement>('set-alpaca-key-id');
+    const secretField = el<HTMLInputElement>('set-alpaca-secret');
+    const alpacaKeyId = keyField.value.trim();
+    const alpacaSecretKey = secretField.value.trim();
+    if (Boolean(alpacaKeyId) !== Boolean(alpacaSecretKey)) {
+      const missing = alpacaKeyId ? secretField : keyField;
+      missing.setCustomValidity('Enter both Alpaca keys or clear both fields.');
+      missing.reportValidity();
+      missing.setCustomValidity('');
+      return;
+    }
     const nextGemini = el<HTMLInputElement>('set-gemini').value.trim();
     const nextModel = el<HTMLInputElement>('set-gemini-model').value.trim() || DEFAULT_GEMINI_MODEL;
     const nextNotify = el<HTMLInputElement>('set-notify').checked;
@@ -2404,6 +2435,8 @@ class InvestaApp {
     this.persisted.settings = {
       finnhubKey: nextFinnhub,
       twelveDataKey: nextTwelve,
+      alpacaKeyId,
+      alpacaSecretKey,
       geminiKey: nextGemini,
       geminiModel: nextModel,
       notify: nextNotify,

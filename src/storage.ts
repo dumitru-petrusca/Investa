@@ -46,6 +46,8 @@ export function defaultSettings(): Settings {
   return {
     finnhubKey: '',
     twelveDataKey: '',
+    alpacaKeyId: '',
+    alpacaSecretKey: '',
     geminiKey: '',
     geminiModel: DEFAULT_GEMINI_MODEL,
     notify: false,
@@ -334,6 +336,8 @@ export function parsePersistedState(
     settings: {
       finnhubKey,
       twelveDataKey,
+      alpacaKeyId: str(rawSettings.alpacaKeyId, ''),
+      alpacaSecretKey: str(rawSettings.alpacaSecretKey, ''),
       geminiKey,
       geminiModel,
       notify,

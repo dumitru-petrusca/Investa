@@ -213,6 +213,34 @@ test('[D10] [R33] [R35] [R64] tickers on top with time range right under it, at 
   assert.match(col, /align-items:\s*flex-end/);
 });
 
+test('[E54] [R64] [D10] long names truncate without pushing selectors down and remain readable on hover', () => {
+  const css = fs.readFileSync(path.join(ROOT_DIR, 'styles.css'), 'utf8');
+  const heading = /\.chart-controls-row > \.chart-heading\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+  assert.match(heading, /flex-grow:\s*1;/);
+  assert.match(heading, /min-width:\s*0;/);
+  const title = [...css.matchAll(/\.chart-ticker-title\s*\{([^}]*)\}/g)].map(m => m[1]).join('');
+  assert.match(title, /contain:\s*inline-size;/);
+  assert.match(title, /white-space:\s*nowrap;/);
+  assert.match(title, /overflow:\s*hidden;/);
+  assert.match(title, /text-overflow:\s*ellipsis;/);
+  const chartTs = fs.readFileSync(path.join(ROOT_DIR, 'src', 'chartView.ts'), 'utf8');
+  assert.match(chartTs, /tickerTitle\.title = tickerTitle\.textContent/);
+});
+
+test('[E55] [R70] [D10] hourly lines have a higher contrast stroke and centered axis labels', () => {
+  const css = fs.readFileSync(path.join(ROOT_DIR, 'styles.css'), 'utf8');
+  const hour = /\.chart-gridline\.is-hour\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+  assert.match(hour, /stroke:\s*var\(--border-strong\)/);
+  assert.match(hour, /opacity:\s*1;/);
+  assert.match(css, /\.chart-hour-labels > span\s*\{[^}]*translateX\(-50%\)/);
+});
+
+test('[E56] [R70] [D10] daily dividers share the hourly stroke and dates stay inside the axis', () => {
+  const css = fs.readFileSync(path.join(ROOT_DIR, 'styles.css'), 'utf8');
+  assert.match(css, /\.chart-gridline\.is-day,\s*\.chart-gridline\.is-hour\s*\{[^}]*stroke:\s*var\(--border-strong\)/);
+  assert.match(css, /\.chart-day-labels > span\s*\{[^}]*left:\s*clamp\(2em, var\(--tick-x\), 100% - 2em\)/);
+});
+
 test('[D10] [R37] [R39] notes sit in the x-axis row, and the chart keeps only a small margin below the plot', () => {
   const chartTs = fs.readFileSync(path.join(ROOT_DIR, 'src', 'chartView.ts'), 'utf8');
   assert.match(chartTs, /xAxis\.append\(startLbl, notesEl, endLbl\)/);
@@ -299,6 +327,31 @@ test('[D5] all text sizes are rem-based and scaled by one 115% root size; placeh
   const body = [...css.matchAll(/\nbody\s*\{([^}]*)\}/g)].map((m) => m[1] ?? '').join('');
   assert.match(body, /font-size:\s*0\.875rem/); // 14px design size -> 16.1px at the default 16px
   assert.match(css, /::placeholder\s*\{\s*color:\s*var\(--text-muted\);\s*opacity:\s*1;/);
+});
+
+test('[E62] [R78] [R80] Settings has labeled, masked fields for both Alpaca credentials', () => {
+  const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+  const form = html.slice(html.indexOf('id="settings-form"')).split('</form>')[0]!;
+  for (const id of ['set-alpaca-key-id', 'set-alpaca-secret']) {
+    assert.ok(form.includes(`<label for="${id}">`));
+    assert.ok(form.includes(`<input id="${id}" type="password" autocomplete="off"`));
+  }
+});
+
+test('[E57] [E58] [R102] expanded Analysts shows the bars without a rating or total header', () => {
+  const app = fs.readFileSync(path.join(ROOT_DIR, 'src', 'app.ts'), 'utf8');
+  const section = app.slice(app.indexOf("k.textContent = 'Analysts'"), app.indexOf('// R74: Latest reported quarter'));
+  assert.match(section, /vWrap\.appendChild\(bars\)/);
+  assert.match(section, /String\(bar\.count\)/);
+  assert.doesNotMatch(section, /analyst-summary|Total:|% rating|distribution\.(rating|total)/);
+});
+
+test('[R102] [D17] analyst bars use compact rows with no extra vertical gap', () => {
+  const css = fs.readFileSync(path.join(ROOT_DIR, 'styles.css'), 'utf8');
+  const grid = /\.analyst-bars\s*\{([^}]*display:\s*grid;[^}]*)\}/.exec(css)?.[1] ?? '';
+  assert.match(grid, /line-height:\s*1\.2;/);
+  assert.match(grid, /margin:\s*0\.2rem 0;/);
+  assert.doesNotMatch(grid, /(?:^|\s)(?:row-)?gap:/);
 });
 
 test('[R13] [R17] [R47] [R75] row labels sit in their own column after Ticker; lot labels span both', () => {

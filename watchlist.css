@@ -1,0 +1,176 @@
+/* Match the portfolio chart's axis, grid and type. Series colors identify groups, not signs. */
+.wl-spy { --series: var(--amber); stroke-dasharray: 6 4; }
+.wl-strategy { --series: #0369a1; stroke-dasharray: 10 5; }
+@media (prefers-color-scheme: dark) {
+  .wl-strategy { --series: #38bdf8; }
+}
+.wl-best { --series: var(--pos); }
+.wl-worst { --series: var(--neg); }
+
+.wl-row,
+.wl-title {
+  display: flex;
+  align-items: baseline;
+  gap: 2px 12px;
+  flex-wrap: wrap;
+}
+
+.wl-row { justify-content: space-between; }
+.wl-title h2 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.wl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px clamp(10px, 1.3vw, 18px);
+  margin: 8px 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.wl-legend > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.wl-legend span::before,
+.wl-tip span::before {
+  content: '';
+  display: inline-block;
+  width: 0.8rem;
+  height: 3px;
+  border-radius: 2px;
+  background-color: var(--series);
+  margin: 0 6px 0.22em 0;
+}
+
+.wl-strategy span::before,
+.wl-spy span::before {
+  background: linear-gradient(to right, var(--series) 40%, transparent 40% 60%, var(--series) 60%);
+}
+
+.wl-legend strong {
+  font-size: 1rem;
+  color: var(--text);
+  letter-spacing: -0.02em;
+}
+
+.wl-plot {
+  position: relative;
+  cursor: crosshair;
+  user-select: none;
+  touch-action: pan-y;
+  height: clamp(8rem, 21vw, 12rem);
+}
+
+.wl-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wl-plot line,
+.wl-plot path { vector-effect: non-scaling-stroke; }
+.wl-plot .chart-line { stroke: var(--series); }
+.wl-plot .wl-strategy { stroke-width: 2.75; }
+
+.wl-sales {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.wl-sale {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  background: var(--series);
+  color: var(--surface);
+  box-shadow: 0 0 0 1px var(--series);
+}
+
+.wl-sale:not(:empty) {
+  min-width: 1.05rem;
+  width: max-content;
+  padding-inline: 0.12rem;
+  height: 1.05rem;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.wl-stop-note {
+  margin: 0.25rem 0 0;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--border);
+  font-weight: 600;
+  white-space: normal;
+  max-width: 13rem;
+}
+
+.wl-zero {
+  position: absolute;
+  right: 1%;
+  transform: translateY(-90%);
+  text-shadow: 0 0 4px var(--surface), 0 0 2px var(--surface);
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+}
+
+.wl-cursor {
+  position: absolute;
+  inset-block: 0;
+  pointer-events: none;
+}
+
+.wl-cursor.is-active { border-left: 1px dashed var(--text-muted); }
+.wl-cursor span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--series);
+}
+
+.wl-details { margin-top: 6px; min-width: 0; }
+.wl-details summary { cursor: pointer; }
+.wl-details summary:hover { color: var(--accent); }
+.wl-details div { margin-top: 4px; overflow-wrap: anywhere; }
+.wl-details strong { color: var(--text); }
+.wl-warning { color: var(--amber); }
+.wl-note {
+  margin: 6px 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+/* Keep the guide clear of the readout. On phones the legend doubles as the readout. */
+.wl-tip { transform: none; right: 2%; }
+.wl-tip.is-left { right: auto; left: 2%; }
+.wl-tip > div { display: flex; justify-content: space-between; gap: 12px; }
+
+@media (max-width: 1100px) {
+  .wl-legend { justify-content: space-between; gap: 6px; }
+  .wl-legend > div { flex-direction: column; gap: 0; }
+  .wl-legend strong { font-size: 0.875rem; }
+  .wl-legend span::before { width: 0.5rem; margin-right: 4px; }
+}
+
+@media (max-width: 760px) {
+  .wl-legend { display: grid; grid-template-columns: 1fr 1fr; }
+  .wl-tip > div { display: none; }
+}

@@ -17,10 +17,11 @@ PriceSource: Finnhub /quote for live quotes ([D1]); Twelve Data /time_series for
 RateSource: FRED DFF, the daily effective federal funds rate, through the local server ([D19])
 Currency: USD only
 Locale: en-US number formatting
-Next R: 102
-Next E: 54
-Next D: 23
+Next R: 109
+Next E: 74
+Next D: 24
 Next X: 10
+Next Q: 6
 
 ## Defs
 - def {Ticker} = uppercase exchange symbol, 1-10 chars of A-Z, 0-9, '.', '-'
@@ -203,8 +204,8 @@ None.
   - [E41] ([R82], [D10]): MU on Wed Dec 9, 2026, prevClose $665.15: trades $727.40 at 15:59:58 and
     the closing print $739.08 at 16:00:00.4 -> price $739.08, Day +11.11% (+$73.93). After-hours
     trades $735.20 at 16:05:10 and $737.10 at 16:26:30, and a refresh returning $737.10 stamped
-    16:26:58, change nothing; the 1D line ends at 4:00 PM at $739.08 and the axis reads 9:30 AM to
-    4:00 PM. A pre-market trade at 08:00 on Dec 10 is ignored too.
+    16:26:58, change nothing; the 1D line ends at 1:00 PM PST at $739.08 and the axis reads 6:30 AM
+    to 1:00 PM. A pre-market trade at 08:00 on Dec 10 is ignored too.
 
 ### Portfolio totals
 - [R10] TotalValue = sum of {Value} over holdings with a {Quote} (Stale quotes included).
@@ -285,10 +286,16 @@ None.
 - [R78] Changing the Finnhub key in Settings clears the waits left by earlier failed event, peer,
   name, and analyst fetches ([R54], [R60], [R72]) and fetches again right away, along with quotes
   ([R7]). Changing the Gemini key or model does the same for the news digest ([R65]). Changing the
-  Twelve Data key reloads history ([R39]).
+  Twelve Data key reloads history ([R39]). Settings accepts both masked Alpaca fields (API Key ID
+  and Secret Key) together or both empty; changing either restarts the visible watchlist ([D23])
+  immediately in all tabs, discarding pending results for old keys.
   - [E34] ([R78]): Finnhub key rejected -> earnings and news wait 30 minutes before retrying; user
     saves a valid key in Settings -> quotes, earnings, news, peers, and analyst data load right
     away.
+  - [E62] ([R78], [R76], [R79], [D23]): saving both Alpaca fields starts the watchlist without
+    restarting. Replacing a rejected secret retries immediately in open tabs; clearing both returns
+    to setup when no server keys exist. Saving just one field leaves the previous settings
+    unchanged.
 - [R79] Security:
   - Text from outside the app (headlines, summaries, names, AI answers, file contents) is shown as
     text, never run as HTML or script; AI answers allow only the Markdown of [R45]. Links are
@@ -371,6 +378,9 @@ None.
   header shows the ticker and name ([R56]) with its price change ([R35]), hover shows its price
   ([R36]), and the newest point uses its current {Quote} ([R38]). Default is Portfolio; the choice
   resets on reload and returns to Portfolio if the ticker is removed.
+  - [E54] ([R64], [D10]): with room for the change and selectors side by side but not the full
+    title, "TSM · Taiwan Semiconductor Manufacturing Company Limited" ends in an ellipsis on one
+    line; hovering reveals the full title and the selectors stay at the top right.
 - [R67] Pressing and dragging across the chart (mouse, touch, or pen; Shift+arrow keys from the
   keyboard) selects the range between two points: it is shaded, both points are marked, and the
   change from the earlier to the later point (computed and formatted per [R35], leaving out shares
@@ -393,13 +403,20 @@ None.
     25, 2026); GOOG closes $240.00 Fri Oct 23 and $250.00 Mon Oct 26 -> 1M Portfolio chart has
     exactly one marker, at Oct 26 (value $3,750, the first point including lot 2); Oct 23 ($2,400)
     has none.
-- [R70] The chart draws light vertical lines at the first point of each new hour (1D), day (5D, 1M),
-  month (2M-6M, YTD, 1Y, 2Y), quarter (3Y, 4Y), or year (5Y, MAX). Where the next larger period also
-  starts (a new month on day lines, a new year on month or quarter lines) the line is stronger. The
-  lines have no labels.
+- [R70] On 1D, a vertical line and Pacific time label mark each whole hour through the session
+  close, including hours without prices. On 5D, a line and date mark the first point of each trading
+  day. Both use darker lines. Other horizons draw light unlabeled lines at the first point of each
+  new day (1M), month (2M-6M, YTD, 1Y, 2Y), quarter (3Y, 4Y), or year (5Y, MAX). A new month on day
+  lines or a new year on month or quarter lines gets a stronger line.
   - [E28] ([R70]): 1Y chart from Dec 1, 2025 to Nov 27, 2026 -> month lines at the first points of
     January through November, the January one stronger (new year); none at Dec 1, the first point.
     1M -> a line at each trading day after the first. 5Y -> year lines.
+  - [E55] ([R70], [D10]): at 8:20 AM Pacific on a regular trading day, the 1D chart marks 7 AM, 8
+    AM, 9 AM, 10 AM, 11 AM, noon and the 1 PM close even with missing prices. On Nov 27, 2026 the
+    last mark is the 10 AM early close.
+  - [E56] ([R70], [D10]): a 5D chart spanning Fri Dec 18 through Thu Dec 24, 2026 marks Dec 18, Dec
+    21, Dec 22, Dec 23 and Dec 24 once each, even if the last day has only its opening point. No
+    weekend or hourly labels appear.
 - [R83] On 1M and longer horizons, every chart (Portfolio and each ticker, [R64]) also shows the
   effective federal funds rate ([D19]) on each point's New York date as a dashed step line on its
   own unlabeled scale, from 0% to its peak in the range (at least 1%); hovering shows the rate
@@ -419,6 +436,69 @@ None.
 - [R85] If the rate can't be loaded, no rate or cash line is drawn and the x-axis row notes
   "Couldn't load the fed funds rate." ([D10]). Days after the last published rate use that rate; a
   chart starting before the first one (July 1, 1954) shows neither line.
+- [R103] Below the portfolio chart, compare equal-weight returns since the regular IEX open for the
+  best 10 and worst 10 of 100 stocks with SPY (S&P 500 ETF proxy, separate from the 100, [D23]).
+  Rank by latest unrounded return, ticker ascending for ties. Trace current groups back to the open;
+  they are not advance picks. Show members and Pacific-time values on inspection. Do not display the
+  raw all-stock average or use it for scaling. Never add these stocks to holdings or totals.
+  - [E59] ([R103]): 10 stocks up 3%, 80 flat, 10 down 1% since the open -> best +3.00%, worst
+    -1.00%. Both start at 0%. The +0.20% overall mean has no line, fill, legend or tooltip entry.
+  - [E61] ([R103]): SPY opens at $600 and trades at $603 -> its own line reads +0.50%. It is never
+    one of the 100 or a best/worst member. No SPY prices -> no benchmark line; stock lines still
+    work.
+- [R105] Strategy ([R106]) uses the session’s frozen picks ([D23]), 10% of starting capital per
+  stock. Show only the return on total starting capital, including unused cash earning zero.
+  Identify the basis, membership, cash, replay version and partial coverage. Do not re-rank, carry
+  picks to another day or redistribute missing quotes. With picks but no prices or no run, show no
+  return. An explicit zero-pick run shows 0.00%. The raw buy-and-hold average stays hidden.
+  - [E63] ([R105], [R104]): COP up 2% and nine other picks flat -> +0.20%; a non-selected stock
+    entering the best ten leaves that return unchanged. Two picks at +2% and -0.4% with 80% cash
+    show +0.16% on total starting capital.
+  - [E66] ([R105], [R106]): an explicit zero-pick run like the prior Dec 29 v1 replay shows 100%
+    cash and a flat 0.00% line without stops. A session with no run shows no Strategy return.
+  - [E67] ([R105], [R106]): the prior Dec 29, 2026 v2 replay starts with 10% each in COP, OXY, MU,
+    NVDA, AMZN, COST, FDX, VRT, META and ABBV and 0% cash. With nine flat and MU stopped, Strategy
+    shows -0.10% and a MU dot.
+  - [E68] ([R105], [R106]): the prior Dec 29, 2026 v3 replay allocates 10% each to COP and OXY and
+    holds 80% cash. COP up 2% and OXY up 1% -> +0.30%; both stopped -> -0.20%. Other stocks cannot
+    trigger Strategy dots.
+  - [E71] ([R105], [R106]): the prior Dec 29, 2026 v4 replay starts at 10% each in AMT, VST, NUE,
+    MU, SLB, DG, BBY, COP, MRK and V, with no idle cash. AMT up 2%, VST stopped and eight flat ->
+    +0.10% with one VST dot. OXY is not a pick.
+  - [E72] ([R105], [R106]): the prior Dec 29, 2026 v5 replay starts at 10% each in FTNT, VST, AMZN,
+    NUE, GE, GILD, CVX, V, PANW and LNG, with no idle cash. FTNT up 2%, VST stopped and eight flat
+    -> +0.10% with one VST dot. OXY is not a pick.
+  - [E73] ([R105], [R106]): the active Dec 30, 2026 v6 replay allocates 10% to ASML and holds 90%
+    cash. ASML up 2% -> +0.20%; ASML stopped -> -0.10% with one ASML dot. Other stocks cannot
+    trigger Strategy dots.
+- [R106] On the watchlist, “Strategy” simulates [R105] with a fixed per-stock stop. At the first
+  price at or below 99% of its session opening price, sell the entire simulated position at -1% and
+  hold the proceeds as cash through the close. Keep its original weight, never re-enter and reset at
+  the next session. Mark stop sales with dots on the line; inspection identifies each stopped
+  ticker. Never place orders or change portfolio data ([X1]).
+  - [E64] ([R106], [R105]): nine picks flat, COP opens at $100, hits $99 and recovers to $101 within
+    the first interval -> one COP dot and Strategy -0.10% despite the rebound. Another COP drop
+    creates no second sale. A low of $99.001 alone does not trigger a sale.
+- [R108] The internal All 100 comparison allocates 1% per watchlist stock at its regular IEX open,
+  excluding SPY, with a single -0.25% stop per stock and no re-entry. Its returns and sales never
+  affect the plot, scale, legend, tooltips, dots or details. Only Strategy shows stops ([R106]).
+  - [E69] ([R108], [R106]): with 98 flat, one up 2% and one touching -0.25% before recovering to
+    +3%, the internal return rounds +0.0175% to +0.02% with no chart marker. If all stop, the
+    internal return is -0.25%.
+  - [E70] ([R108], [R106]): COP opens at $100. At $99.751 neither sells. At $99.75 only All 100
+    sells, without a dot. At $99 in a later interval, Strategy sells once and shows a COP dot.
+- [R107] The internal COP and OXY comparison uses 50% of starting capital each with [R106] stops and
+  requires both opening prices. It has no line, markers, legend, tooltip or effect on the watchlist
+  scale. Neither ticker participates in Strategy unless independently selected for the session.
+  - [E65] ([R107]): COP up 2% and OXY up 1% -> +1.50%. If COP first hits its -1% stop then recovers,
+    with OXY still up 1% -> 0.00%. Both stopped -> -1.00%.
+- [R104] The watchlist chart ([R103]) updates automatically like the main chart ([R82]).
+  Timing: while visible in regular hours, refresh all four lines and rankings within about one
+  second of receiving new prices. Order: show cached data first, catch up on return.
+  Overlap: batch the newest price per symbol, reject older data, and pause redraw during inspection.
+  Failure: flag missing or stale quotes, keep dated values and retry without blocking holdings.
+  - [E60] ([R104], [R103]): a 7:00:01 AM Pacific trade moves a ticker into the best ten -> by about
+    7:00:02 the group and chart reflect it without a click or a wait for the next five-minute bar.
 
 ### Chat
 - [R41] A chat panel below the holdings table gives access to an AI agent that answers questions
@@ -464,8 +544,8 @@ None.
     {Ticker}'s prices, from cached history ([R39]); says so if not loaded yet. For 1M and longer it
     also gives the fed funds rate and the cash line's value at each point, and the cash change, as
     the chart shows them ([R83], [R84]), or says why they are missing ([R85]).
-  - get_settings: chat model, notifications (on/off and browser permission), price and history
-    providers, and whether each API key is set — never the key values.
+  - get_settings: chat model, notifications (on/off and browser permission), price, history and
+    watchlist providers, and whether each provider's keys are set in Settings — never key values.
   - get_sales(year?): every {Sale} and the year's realized totals ([R93]).
   - [E44] ([R50], [R84]): with [E42]'s data, get_price_history("1M", "TSLA") returns fedFunds
     {startRate "3.60%", latestRate "3.60%", peakRate "3.60%", cash {startValue "$100.00", endValue
@@ -704,24 +784,29 @@ None.
   last loaded data and is retried later without delaying earnings or news. ETFs and funds ([R60])
   get no analyst data and show "No analyst coverage".
   - [E31] ([R72]–[R74]): NVDA Nov 2026 ratings 12 Strong Buy, 28 Buy, 8 Hold, 1 Sell (Oct: 12, 26,
-    9, 1) -> mean 96/49 = 1.96 -> green row pill "Buy"; Analysts line "Buy: 12 Strong Buy · 28 Buy ·
-    8 Hold · 1 Sell (Nov 2026 · vs Oct 2026: +2 Buy, -1 Hold)". Q3 2026 EPS 1.85 vs estimate 1.78 ->
-    "Q3 2026: EPS beat by +3.93%". TSM Q3 2026 EPS 29.43 vs estimate 29.241 (TWD) -> "Q3 2026: EPS
-    beat by +0.65%", no amounts. VOO -> "No analyst coverage".
+    9, 1) -> mean 96/49 = 1.96 -> green row pill "Buy" with hover detail "Buy: 12 Strong Buy · 28
+    Buy · 8 Hold · 1 Sell (Nov 2026 · vs Oct 2026: +2 Buy, -1 Hold)". Q3 2026 EPS 1.85 vs estimate
+    1.78 -> "Q3 2026: EPS beat by +3.93%". TSM Q3 2026 EPS 29.43 vs estimate 29.241 (TWD) -> "Q3
+    2026: EPS beat by +0.65%", no amounts. VOO -> "No analyst coverage".
 - [R73] Consensus is the mean score of the latest month (Strong Buy 1 … Strong Sell 5): up to 1.5
   Strong Buy, up to 2.5 Buy, up to 3.5 Hold, up to 4.5 Sell, else Strong Sell. Holding rows show a
   pill with the consensus, e.g. "Buy" (green for Buy/Strong Buy, grey for Hold, red for Sell/Strong
-  Sell; [R75]). The expanded row ([R47]) shows an Analysts line after Earnings: the consensus, the
-  non-zero counts, the month, and the change from the previous month in Buy (Strong Buy + Buy),
-  Hold, and Sell (Sell + Strong Sell) counts, e.g. "Buy: 12 Strong Buy · 28 Buy · 8 Hold · 1 Sell
-  (Nov 2026 · vs Oct 2026: +2 Buy, -1 Hold)".
-- [R74] Under it, the latest reported quarter's EPS surprise only: "Q3 2026: EPS beat by +3.93%"
-  ("missed by" when negative, "in line with the estimate" when it rounds to 0.00%), where surprise =
-  (actual - estimate) / |estimate| ([R24], formatted per [R14]/[R25]). EPS amounts are not shown:
-  Finnhub gives them in the company's reporting currency without naming it (e.g. TWD for TSM), so a
-  "$" could be wrong, while the percentage is the same in any currency. No line is shown when the
-  estimate is 0. get_events ([R58]) includes the consensus with its mean score, the monthly counts,
-  the change, and every loaded quarter with its surprise (no amounts).
+  Sell; [R75]). Hovering the pill shows the consensus, non-zero counts, month and monthly changes in
+  combined buys, holds and combined sells.
+  - [E57] ([R73], [R102]): 18 Strong Buy, 34 Buy and 5 Hold -> the pill still reads "Buy"; expanding
+    the holding shows the counts without "+61.40% rating" or "Total: 57".
+- [R102] After Earnings and before EPS ([R74]), the expanded holding ([R47]) shows the latest
+  month’s counts as five horizontal bars: Strong Buy and Buy (green), Hold (grey), then Sell and
+  Strong Sell (red). Show each count including zeros, without a rating percentage or total. The
+  largest count fills its track; the rest scale proportionally. No ratings means no chart.
+  - [E58] ([R102]): 57 ratings show Strong Buy 18, Buy 34, Hold 5, Sell 0, Strong Sell 0, in order,
+    without a summary header. Buy fills its track; both sell tracks are empty. Hold alone fills the
+    third track when all ratings are Hold.
+- [R74] Show only the latest reported quarter's EPS surprise, below [R102] if present. Omit it for a
+  zero estimate. Surprise = (actual - estimate) / |estimate| ([R24], [R14], [R25]): "Q3 2026: EPS
+  beat by +3.93%", "missed by" when negative, "in line with the estimate" when rounded to 0.00%.
+  get_events ([R58]) includes consensus, mean score, monthly counts, change and each loaded
+  quarter's surprise. Neither surface shows EPS amounts (currency unknown, [D17]).
 
 ### Row labels
 - [R75] Holding-row pills sit in the Labels column ([R13]), are kept short, and their color carries
@@ -744,8 +829,8 @@ None.
 - [X9] No dividends, fees, wash-sale basis adjustments, tax forms, or automatic lot matching: a
   {Sale} records one lot's shares ([R91], [R92]), and sold shares leave the chart ([R89]).
 - [X4] No currency conversion; non-USD tickers are out of scope.
-- [X5] No historical analysis beyond the portfolio value and per-ticker price charts ([R32], [R64])
-  and their fed funds rate and cash lines ([R83], [R84]).
+- [X5] No historical analysis beyond the portfolio and ticker charts ([R32], [R64]), their fed funds
+  rate and cash lines ([R83], [R84]) and the intraday watchlist comparison ([R103]).
 - [X6] No investment advice or recommendations outside the AI chat ([R43]). Analyst ratings
   ([R72]–[R74]) are third-party data shown as reported, not the app's own recommendation.
 - [X7] No dividend data or alerts other than those in [R55].
@@ -779,8 +864,9 @@ None.
   those days quotes older than 15 minutes show Stale during normal session hours.
   - [E30] ([D2]): Thanksgiving, Nov 26, 2026 at 11:00 ET -> market closed, so a quote from Nov 25 is
     not Stale. Nov 27, 2026 (early close) -> open until 13:00 ET, closed at 14:00.
-- [D3] Persistence: browser localStorage, key "portfolioTracker.v1". The {apiKey} is stored there in
-  plain text. Corrupt or invalid stored entries are dropped individually on load.
+- [D3] Persistence: browser localStorage, key "portfolioTracker.v1". Settings keys, including the
+  {apiKey} and Alpaca pair ([D23]), are stored there in plain text. Corrupt or invalid stored
+  entries are dropped individually on load.
 - [D4] Web stack: TypeScript (strict mode, compiled with tsc to browser ES modules in dist/; zero
   runtime dependencies), vanilla HTML, and CSS. Must be served over http(s) (ES modules do not load
   from file://). The local Node server (src/server.ts, `npm start`) builds and serves the app with
@@ -868,26 +954,71 @@ None.
     and end times. Plain SVG, no chart library; points are evenly spaced, except on 1D, which shows
     the regular session only: pre-market and after-hours points are left out and a closing print
     just after the close is drawn at the close ([R82]), so the x axis always spans the charted day's
-    session by time (09:30 to 16:00 ET, or the early close, [D2]) and is labeled with those times:
-    during the session the line ends at the latest point and approaches the close as the day goes
-    on, with empty space to its right. 1D shows one point per 5 minutes, like the fetched bars: the
-    latest price in each 5-minute slot, at the slot's end once it is over; the running slot shows
-    the live price ([R38]) at its time. Today's part of 5D uses 30-minute slots, like the earlier
-    days. The chart spans the panel's full width, its height scaling with the width (800x228 aspect,
-    with only a 4-unit margin below the plot). Purchase markers ([R68]) are small hollow accent
-    circles (radius 2.5 of the 800-wide view) centered on the line point where the lot starts
-    counting.
+    session by time (09:30 to 16:00 ET, or the early close, [D2]): during the session the line ends
+    at the latest point and approaches the close as the day goes on, with empty space to its right.
+    1D shows one point per 5 minutes, like the fetched bars: the latest price in each 5-minute slot,
+    at the slot's end once it is over; the running slot shows the live price ([R38]) at its time.
+    Today's part of 5D uses 30-minute slots, like the earlier days. The chart spans the panel's full
+    width, its height scaling with the width (800x228 aspect, with only a 4-unit margin below the
+    plot). Purchase markers ([R68]) are small hollow accent circles (radius 2.5 of the 800-wide
+    view) centered on the line point where the lot starts counting.
+  - The 1D axis and the 1D and 5D point and selection times ([R36], [R67]) use Pacific time
+    (America/Los_Angeles). Point and selection times include PST or PDT according to the date.
+    Date-only labels retain the trading date. Hourly lines ([R70]) use the session time scale and a
+    higher-contrast dashed stroke. The x-axis labels interior hours as “7 AM”, “12 PM”, etc., using
+    the existing end label for the close. Narrow charts or charts with notes separate interior hours
+    from the endpoint row to prevent overlap. The 5D axis uses the same darker dashed lines for
+    trading days, with one month-and-day label per session instead of separate endpoint labels.
   - Layout: above the chart, the ticker selector ([R64]) is at the top right with the horizon
     selector ([R33]) directly under it, both right-aligned (wrapping in place); at the top left is
     the change ([R35], [R67]), with a ticker chart's name ([R64], e.g. "GOOG · Alphabet Inc.")
-    directly above it. Notes (excluded tickers, [R37]; "Updating…" and history errors with Retry,
-    [R39]) sit in the x-axis row between the start and end labels, adding no line under the chart.
+    directly above it. The name uses only the remaining width, truncating with an ellipsis rather
+    than pushing the selectors down. Hovering shows the full title.
+  - Notes (excluded tickers, [R37]; "Updating…" and history errors with Retry, [R39]) sit in the
+    x-axis row between the start and end labels, or below the date labels on 5D.
   - Messages: "Couldn't load history for <T (reason)>." / "Chart excludes <T1, T2> (no price history
     for this range)." / "The chart needs a free Twelve Data API key." / "Couldn't load the fed funds
     rate." ([R85])
-  - [E38] ([D10]): 1D chart at 12:36 PM ET on Mon Dec 7, 2026 with points from 9:30 AM -> the axis
-    reads "9:30 AM" and "4:00 PM"; the line ends 186/390 (47.7%) of the way across. On an
-    early-close day (Nov 27, 2026) the axis ends at "1:00 PM". 5D and longer stay evenly spaced.
+  - [E38] ([D10]): 1D chart at 12:36 PM ET on Mon Dec 7, 2026 -> the axis reads "6:30 AM" and "1:00
+    PM"; the line ends 186/390 (47.7%) of the way across at "Dec 7, 9:36 AM PST". On an early-close
+    day (Nov 27, 2026) the axis ends at "10:00 AM". The June 8, 2026 open reads "Jun 8, 6:30 AM PDT"
+    on hover. 5D and longer stay evenly spaced.
+- [D23] Watchlist ([R103], [R104]): the local server reads 100 unique symbols from the first Ticker
+  column of watchlist-100.csv and queries SPY separately. GET /api/watchlist returns only computed
+  chart data and status. Settings ([R78]) supplies Alpaca credentials to Investa's same-origin local
+  server via APCA-API-KEY-ID and APCA-API-SECRET-KEY headers, never in URLs. Forward them only to
+  Alpaca market data, without redirects ([R79]). Isolate the in-memory cache by credential pair.
+  With both fields blank, fall back to APCA_API_KEY_ID and APCA_API_SECRET_KEY from the server
+  environment, otherwise show the Settings prompt. No trading or account API.
+  - Alpaca Basic, IEX only: https://data.alpaca.markets/v2/stocks/trades/latest in two batches per
+    second while visible, shared across tabs (200 requests/minute budget). Backfill raw
+    /v2/stocks/bars at 5Min on load and after boundaries (10,000 rows/page, up to five pages/batch,
+    10 s/request). Cache one regular session ([D2]) in server memory. Use the last session before
+    opening, refresh after the close, and ignore extended hours. Show setup guidance without keys.
+    Back off one minute on rejected keys or rate limits; retry other watchlist failures after five
+    seconds. A benchmark-only outage does not slow the watchlist. Wait for an opening bar before
+    including a ticker, rechecking incomplete coverage every 10 seconds in the opening five minutes
+    and every 30 seconds thereafter.
+  - Each return uses the first regular IEX bar open, not the primary exchange auction. Carry forward
+    within the session only after a price exists. Average unrounded returns ([R24]); omit
+    unavailable members, list missing names and flag prices older than 15 minutes during trading.
+    Show session date, Pacific time and coverage. Below 20 covered stocks, omit both rankings. SPY
+    is optional.
+  - The strategy ([R105]) mirrors the active dated runs in src/watchlist.ts. Dec 30, 2026 uses
+    research/2026-12-30-v6/picks.md ([E73]); Dec 29, 2026 retains the prior v5 replay ([E72]). Label
+    the retrospective replay and its partial research coverage separately from price coverage.
+    Exclude retrospective replays from forward results. A run is frozen outside the app: at most 10
+    names, 20% per sector and per event; full deployment requires at least five sectors. Divide the
+    sum of unrounded, stop-adjusted returns by ten regardless of the number of picks or stops. Round
+    only the result. No automatic selection.
+  - The separate Strategy line ([R106]) uses the same covered picks and unrounded prices. Trigger on
+    observed live trades or completed five-minute lows (including bar opens and closes). Keep the
+    first stop per symbol through refreshes. Assume an exact -1% fill without fees or slippage; mark
+    remaining positions at the regular close. A dot at the interval endpoint (the latest point for
+    the running interval) groups all its stops; show the tickers, not an invented fill time.
+  - Keep the internal All 100 simulation ([R108]) in the watchlist response only, with separate
+    stops and a fixed denominator of 100. Only Best 10, Worst 10, SPY and Strategy drive chart
+    rendering and inspection. The raw all-stock, raw pick and two-stock averages remain hidden.
 - [D11] Chat AI: Gemini API generateContent, called from the browser with a Google AI Studio key.
   Model is a Settings field, default "gemini-4-hydrogen" (strongest free-tier model); e.g.
   "gemini-4-carbon" requires billing. The system prompt ([R43]) lives in prompts/system-prompt.md,
@@ -935,7 +1066,10 @@ None.
   quarters without both actual and estimate are ignored. /stock/earnings amounts are in the
   reporting currency with no currency field (TSM's are TWD per share), hence percentage-only display
   ([R74]). Some foreign companies (e.g. TSM, an ADR) have no rating data on the free tier; they show
-  the EPS line without a consensus.
+  the EPS line without a consensus. The five bars ([R102]) use the same cached month as the
+  consensus pill ([R73]). CSS scales each fill by count / largest count, with the category and
+  numeric count in text. The compact grid has 1.2 line height, no row gap and 0.2rem above and below
+  the bars.
 - [D18] Live stream ([R82]): Finnhub WebSocket wss://ws.finnhub.io?token=<Finnhub key> (free tier,
   US stocks and ETFs, at most 50 symbols per connection). Sends {"type":"subscribe", "symbol":T} /
   `{"type":"unsubscribe","symbol":T}`; receives {"type":"trade","data":[{"s":T, "p":price,"t":unix
@@ -966,4 +1100,8 @@ None.
   "reminder:<id>:<date>" in the events cache ([D12]).
 
 ## Open questions
-None.
+- [Q1] (removed 2026-12-23: replaced by [R70])
+- [Q2] (removed 2026-12-23: replaced by [R70])
+- [Q3] (removed 2026-12-28: replaced by [R73])
+- [Q4] (removed 2026-12-28: replaced by [R73])
+- [Q5] (removed 2026-12-29: replaced by [R103])

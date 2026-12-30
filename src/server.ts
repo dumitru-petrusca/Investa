@@ -1,7 +1,10 @@
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { WatchlistFeed } from './watchlistFeed.js';
+import type { AlpacaKeys } from './alpaca.js';
 
 export const FED_FOMC_URL = 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm';
 const FOMC_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours (D13)
@@ -40,6 +43,7 @@ export interface ServerOptions {
   rootDir: string;
   fetchImpl?: typeof fetch;
   nowFn?: () => number;
+  alpaca?: AlpacaKeys;
 }
 
 /**
@@ -52,6 +56,9 @@ export function createAppServer(options: ServerOptions): http.Server {
   const rootDir = path.resolve(options.rootDir);
   const fetchImpl = options.fetchImpl ?? fetch;
   const nowFn = options.nowFn ?? Date.now;
+  const watchlist = new WatchlistFeed(options);
+  // Keep only a cache identifier, never the browser's keys, between requests.
+  let browserFeed: { tag: string; feed: WatchlistFeed } | undefined;
 
   let cachedFomc: { html: string; fetchedAt: number } | null = null;
   let cachedDff: { csv: string; fetchedAt: number } | null = null;
@@ -81,6 +88,33 @@ export function createAppServer(options: ServerOptions): http.Server {
     if (method !== 'GET' && method !== 'HEAD') {
       res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Method Not Allowed');
+      return;
+    }
+
+    // D23: fixed watchlist, market data only. Neither client parameters nor credentials
+    // can select an upstream URL, feed, account, or trading action.
+    if (urlPath === '/api/watchlist') {
+      res.setHeader('Cache-Control', 'no-store');
+      try {
+        const keyId = req.headers['apca-api-key-id'];
+        const secretKey = req.headers['apca-api-secret-key'];
+        let feed = watchlist;
+        let keys: AlpacaKeys | undefined;
+        if (keyId !== undefined || secretKey !== undefined) {
+          if (typeof keyId !== 'string' || !keyId || typeof secretKey !== 'string' || !secretKey) {
+            sendText(res, method, 400, 'text/plain; charset=utf-8', 'Both Alpaca fields are required.');
+            return;
+          }
+          keys = { keyId, secretKey };
+          const tag = createHash('sha256').update(keyId).update('\0').update(secretKey).digest('hex');
+          if (browserFeed?.tag !== tag) browserFeed = { tag, feed: new WatchlistFeed(options) };
+          feed = browserFeed.feed;
+        }
+        const snapshot = await feed.read(keys);
+        sendText(res, method, 200, 'application/json; charset=utf-8', JSON.stringify(snapshot));
+      } catch {
+        sendText(res, method, 502, 'text/plain; charset=utf-8', 'Watchlist unavailable.');
+      }
       return;
     }
 
@@ -217,7 +251,10 @@ if (isMain) {
   const rootDir = path.resolve(here, '..', '..');
   const port = Number(process.env.PORT) || 8000;
   const host = process.env.HOST || '127.0.0.1';
-  const server = createAppServer({ rootDir });
+  const server = createAppServer({ rootDir, alpaca: {
+    keyId: process.env.APCA_API_KEY_ID?.trim() ?? '',
+    secretKey: process.env.APCA_API_SECRET_KEY?.trim() ?? '',
+  } });
   server.listen(port, host, () => {
     console.log(`Investa running at http://${host}:${port}`);
   });

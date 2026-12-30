@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { formatAxisLabel, formatHourLabel, formatPointTime } from '../src/chartView.js';
 
 import {
   buildPortfolioSeries,
@@ -242,6 +243,34 @@ test('[E26] [R68] [R64] shared purchase marker tooltip for Portfolio and single-
   assert.equal(formatPointPurchases(nov10Goog.purchases, 'ticker'), 'Bought 5 sh @ $255.00');
 });
 
+test('[E55] [R70] [D10] 1D marks every whole hour through the close regardless of available prices', () => {
+  for (const [nyDate, close] of [['2026-12-07', 16], ['2026-06-08', 16], ['2026-11-27', 13]] as const) {
+    const point = (h: number, m: number) => ({ nyDate, time: nyDateTimeToUtcMs(nyDate, h, m) });
+    const expected = Array.from({ length: close - 9 }, (_, i) => ({ time: point(10 + i, 0).time }));
+    const lines = computeGridlines([point(9, 30)], '1D');
+    assert.deepEqual(lines, expected);
+    const labels = lines.map(line => 'time' in line && formatHourLabel(line.time, point(close, 0).time));
+    assert.deepEqual(labels, close === 13 ? ['7 AM', '8 AM', '9 AM', '']
+      : ['7 AM', '8 AM', '9 AM', '10 AM', '11 AM', '12 PM', '']);
+    assert.deepEqual(computeGridlines([point(9, 30), point(11, 20)], '1D'), expected);
+    assert.deepEqual(computeGridlines([point(9, 30), point(close, 0)], '1D'), expected);
+  }
+  assert.deepEqual(computeGridlines([], '1D'), []);
+});
+
+test('[E56] [R70] [D10] 5D labels each trading day once, including a partial last session', () => {
+  const points = [18, 18, 21, 21, 22, 22, 23, 23, 24].map((day, i) => {
+    const nyDate = `2026-12-${day}`;
+    return { nyDate, time: nyDateTimeToUtcMs(nyDate, i % 2 ? 13 : 9, 30) };
+  });
+  const lines = computeGridlines(points, '5D');
+  assert.deepEqual(lines, [0, 2, 4, 6, 8].map(index => ({ index, strong: false })));
+  assert.deepEqual(lines.map(line => 'index' in line && formatAxisLabel(points[line.index]!, '5D')),
+    ['Dec 18', 'Dec 21', 'Dec 22', 'Dec 23', 'Dec 24']);
+  assert.deepEqual(computeGridlines(points.slice(0, 1), '5D'), [{ index: 0, strong: false }]);
+  assert.deepEqual(computeGridlines([], '5D'), []);
+});
+
 test('[E28] [R70] vertical gridlines for 1Y (month, Jan stronger), 1M (day), and 5Y (year), never at index 0', () => {
   const makePts = (dates: string[]) =>
     dates.map((d) => ({
@@ -443,10 +472,22 @@ test('[E38] [D10] the 1D x axis spans the whole session, so the line ends partwa
   const frac = (pts[2]!.time - d.start) / (d.end - d.start);
   assert.equal(frac.toFixed(3), (186 / 390).toFixed(3));
 
-  // Early close (day after Thanksgiving): axis ends at 1:00 PM
+  assert.equal(formatAxisLabel({ time: d.start, nyDate: day }, '1D'), '6:30 AM');
+  assert.equal(formatAxisLabel({ time: d.end, nyDate: day }, '1D'), '1:00 PM');
+  assert.equal(formatPointTime(pts[2]!, '1D'), 'Dec 7, 9:36 AM PST');
+
+  // Early close (day after Thanksgiving): 1:00 PM ET is 10:00 AM PST.
   const early = '2026-11-27';
   const e = oneDayTimeDomain([{ time: nyDateTimeToUtcMs(early, 10, 0), nyDate: early }], '1D')!;
   assert.equal(e.end, nyDateTimeToUtcMs(early, 13, 0));
+  assert.equal(formatAxisLabel({ time: e.end, nyDate: early }, '1D'), '10:00 AM');
+
+  const summer = { nyDate: '2026-06-08', time: nyDateTimeToUtcMs('2026-06-08', 9, 30) };
+  assert.equal(formatAxisLabel(summer, '1D'), '6:30 AM');
+  assert.equal(formatPointTime(summer, '1D'), 'Jun 8, 6:30 AM PDT');
+  assert.equal(formatPointTime(summer, '5D'), 'Jun 8, 6:30 AM PDT');
+  assert.equal(formatAxisLabel(summer, '5D'), 'Jun 8');
+  assert.equal(formatPointTime(summer, '1M'), 'Jun 8, 2026');
 
   // Other horizons keep even spacing
   assert.equal(oneDayTimeDomain(pts, '5D'), null);
@@ -645,7 +686,7 @@ test('[D10] today in 5D uses 30-minute points; the Portfolio 1D tail is one poin
   );
 });
 
-test('[E41] [D10] [R82] the 1D chart ends at the close: after-hours points are left out, the closing print is drawn at 4:00 PM', async () => {
+test('[E41] [D10] [R82] the 1D chart ends at the close: after-hours points are left out, the closing print is drawn at 1:00 PM PST', async () => {
   const { oneDayTimeDomain } = await import('../src/history.js');
   const day = '2026-12-09';
   const at = (h: number, m: number, s = 0) => nyDateTimeToUtcMs(day, h, m, s);
@@ -662,7 +703,8 @@ test('[E41] [D10] [R82] the 1D chart ends at the close: after-hours points are l
   assert.ok(chart.points.every((p) => p.time <= at(16, 0)));
   assert.deepEqual([chart.points.at(-1)!.time, chart.points.at(-1)!.value.toString()], [at(16, 0), '739.08']);
   assert.equal(formatSignedPercent(chart.change!.pctChange!).text, '+11.11%');
-  assert.equal(oneDayTimeDomain(chart.points, '1D')!.end, at(16, 0)); // axis reads 9:30 AM – 4:00 PM
+  assert.equal(oneDayTimeDomain(chart.points, '1D')!.end, at(16, 0));
+  assert.equal(formatAxisLabel(chart.points.at(-1)!, '1D'), '1:00 PM');
 
   // A quote stamped after hours (used only when nothing else exists) is still drawn at the close
   const late: Quote = { ...quote, price: '737.10', asOf: at(16, 26, 58) };

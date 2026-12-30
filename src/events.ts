@@ -209,6 +209,20 @@ export function computeAnalystMonthDelta(
   };
 }
 
+/** R102: show the full Strong Buy to Strong Sell scale, including zero counts. */
+export function buildAnalystDistribution(month: AnalystRatingMonth | undefined) {
+  if (!month) return null;
+  const bars = [
+    { label: 'Strong Buy', count: month.strongBuy, tone: 'pos' },
+    { label: 'Buy', count: month.buy, tone: 'pos' },
+    { label: 'Hold', count: month.hold, tone: 'neutral' },
+    { label: 'Sell', count: month.sell, tone: 'neg' },
+    { label: 'Strong Sell', count: month.strongSell, tone: 'neg' },
+  ] as const;
+  const peak = Math.max(...bars.map(bar => bar.count));
+  return peak > 0 ? { bars, peak } : null;
+}
+
 export function formatAnalystsLine(analysts: AnalystData | undefined): string | null {
   if (!analysts || analysts.recommendations.length === 0) return null;
   const latest = analysts.recommendations[0]!;

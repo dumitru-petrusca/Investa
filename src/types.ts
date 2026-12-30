@@ -68,6 +68,8 @@ export interface Quote {
 export interface Settings {
   finnhubKey: string;
   twelveDataKey: string;
+  alpacaKeyId: string;
+  alpacaSecretKey: string;
   geminiKey: string;
   geminiModel: string;
   notify: boolean;

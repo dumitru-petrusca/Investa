@@ -44,10 +44,7 @@ export interface ChartChange {
   usedPrevClose: boolean;
 }
 
-export interface ChartGridline {
-  index: number;
-  strong: boolean;
-}
+export type ChartGridline = { time: number } | { index: number; strong: boolean };
 
 export interface ChartSeriesResult {
   mode: 'portfolio' | 'ticker';
@@ -249,12 +246,20 @@ export function computeRangeChange(
   };
 }
 
-/**
- * Computes vertical gridlines per R70 & E28. Never places a line at index 0.
- */
-export function computeGridlines(points: readonly ChartPoint[], horizon: Horizon): ChartGridline[] {
-  if (points.length < 2) return [];
+/** R70: 1D follows the session clock; longer horizons follow the plotted points. */
+export function computeGridlines(points: readonly Pick<ChartPoint, 'time' | 'nyDate'>[], horizon: Horizon): ChartGridline[] {
   const lines: ChartGridline[] = [];
+  if (horizon === '1D') {
+    const domain = oneDayTimeDomain(points, horizon);
+    if (!domain) return [];
+    const hour = 60 * 60_000;
+    const first = (Math.floor(domain.start / hour) + 1) * hour;
+    for (let time = first; time <= domain.end; time += hour) lines.push({ time });
+    return lines;
+  }
+  if (!points.length) return [];
+  // On 5D the grid supplies every date label, including the first session (E56).
+  if (horizon === '5D') lines.push({ index: 0, strong: false });
 
   let prev = toNewYorkParts(points[0]!.time);
   for (let i = 1; i < points.length; i++) {
@@ -263,12 +268,8 @@ export function computeGridlines(points: readonly ChartPoint[], horizon: Horizon
     const newMonth = newYear || cur.month !== prev.month;
     const newQuarter = newYear || Math.floor((cur.month - 1) / 3) !== Math.floor((prev.month - 1) / 3);
     const newDay = cur.dateStr !== prev.dateStr;
-    const newHour = newDay || cur.hour !== prev.hour;
 
     switch (horizon) {
-      case '1D':
-        if (newHour) lines.push({ index: i, strong: false });
-        break;
       case '5D':
       case '1M':
         if (newDay) lines.push({ index: i, strong: newMonth });

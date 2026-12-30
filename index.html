@@ -6,6 +6,7 @@
   <title>Investa</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234f46e5'/%3E%3Cpath d='M6 22 L12 16 L17 19 L26 9' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./watchlist.css">
 </head>
 <body>
   <header class="topbar">
@@ -53,6 +54,7 @@
       </section>
 
       <section id="chart-panel" class="card chart-panel" aria-label="Portfolio chart"></section>
+      <section id="watchlist-panel" class="card" aria-label="Watchlist performance since the IEX open"></section>
 
       <section class="card table-card" aria-label="Holdings">
         <div class="table-scroll">
@@ -205,7 +207,7 @@
 
       <fieldset class="settings-section">
         <legend>API Keys</legend>
-        <p class="field-hint">Stored locally in this browser only. Keys are sent only to their own provider.</p>
+        <p class="field-hint">Saved in this browser’s local storage. Keys are not included in portfolio exports.</p>
 
         <div class="field">
           <label for="set-finnhub">Finnhub API key <span class="opt">(quotes, events, peers, analysts)</span></label>
@@ -215,6 +217,16 @@
         <div class="field">
           <label for="set-twelvedata">Twelve Data API key <span class="opt">(chart history)</span></label>
           <input id="set-twelvedata" type="password" autocomplete="off" spellcheck="false" placeholder="Twelve Data API key">
+        </div>
+
+        <div class="field">
+          <label for="set-alpaca-key-id">Alpaca API Key ID <span class="opt">(watchlist)</span></label>
+          <input id="set-alpaca-key-id" type="password" autocomplete="off" spellcheck="false" placeholder="Alpaca API Key ID" aria-describedby="alpaca-hint">
+        </div>
+        <div class="field">
+          <label for="set-alpaca-secret">Alpaca Secret Key</label>
+          <input id="set-alpaca-secret" type="password" autocomplete="off" spellcheck="false" placeholder="Alpaca Secret Key" aria-describedby="alpaca-hint">
+          <p id="alpaca-hint" class="field-hint">Use paper keys. Investa’s local server forwards them only to Alpaca market data. Clear both fields to remove them.</p>
         </div>
 
         <div class="field">
